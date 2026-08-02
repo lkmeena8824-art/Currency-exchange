@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JIGA BHAI TRADER | Billing System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0e11;
+            --text: #eaecef;
+            --gray: #848e9c;
+            --primary: #f0b90b;
+            --danger: #dc3545;
+            --success: #28a745;
+            --glass-bg: rgba(24, 26, 32, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+        body.light-mode {
+            --bg-dark: #f0f2f5;
+            --text: #1e2329;
+            --gray: #5e6673;
+            --glass-bg: rgba(255, 255, 255, 0.8);
+            --glass-border: rgba(0, 0, 0, 0.08);
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text);
+            margin: 0; padding: 0; min-height: 100vh; transition: 0.3s; overflow-x: hidden;
+        }
+
+        /* Background Chart */
+        #chartCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.4; }
+
+        /* Navbar */
+        .navbar {
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            padding: 15px 30px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 100;
+        }
+        .navbar .logo { font-size: 22px; font-weight: 900; color: var(--primary); cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .toggle-btn { background: transparent; color: var(--text); border: 1px solid var(--glass-border); padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: 700; font-size: 14px; }
+
+        .container { max-width: 1000px; margin: auto; padding: 30px; }
+        .view { display: none; }
+        .view.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Glass Cards */
+        .card {
+            background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-radius: 16px; padding: 25px; border: 1px solid var(--glass-border); margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        }
+        .card-title { font-size: 18px; font-weight: 800; margin-bottom: 20px; border-left: 4px solid var(--primary); padding-left: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .dash-card {
+            background: var(--glass-bg); backdrop-filter: blur(20px); border: 1px solid var(--glass-border); border-radius: 16px;
+            padding: 30px; cursor: pointer; transition: 0.3s; text-align: center;
+        }
+        .dash-card:hover { transform: translateY(-5px); border-color: var(--primary); box-shadow: 0 10px 25px rgba(240, 185, 11, 0.1); }
+        .dash-card h2 { color: var(--primary); margin: 0 0 10px 0; font-size: 20px; }
+        .dash-card p { color: var(--gray); margin: 0; font-size: 14px; }
+        .dash-card .icon { font-size: 40px; margin-bottom: 15px; }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 6px; color: var(--gray); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+        .input-icon-wrap { position: relative; width: 100%; }
+        .input-icon { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); font-size: 16px; }
+        input, select {
+            width: 100%; padding: 12px 12px 12px 35px; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border);
+            border-radius: 8px; color: var(--text); font-size: 16px; font-weight: 600;
+        }
+        body.light-mode input, body.light-mode select { background: rgba(255,255,255,0.9); border: 1px solid #ccc; }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .flex-row { display: flex; gap: 15px; }
+        
+        .btn {
+            background: var(--primary); color: #000; border: none; padding: 14px 20px; font-size: 16px;
+            font-weight: 800; border-radius: 8px; cursor: pointer; width: 100%; transition: 0.2s; text-transform: uppercase;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(240, 185, 11, 0.3); }
+        .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--glass-border); width: auto; padding: 10px 15px; font-size: 14px; }
+        .btn-wa { background: #25D366; color: #fff; }
+        .btn-pdf { background: #dc3545; color: #fff; }
+
+        .db-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .db-table th, .db-table td { padding: 12px; border-bottom: 1px solid var(--glass-border); text-align: left; font-size: 14px; }
+        .db-table th { color: var(--gray); font-size: 12px; text-transform: uppercase; }
+        .db-table tr { cursor: pointer; }
+        .db-table tr:hover { background: rgba(255,255,255,0.05); }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 800; }
+        .status-unpaid { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
+        .status-paid { background: rgba(40, 167, 69, 0.2); color: #28a745; }
+
+        /* Invoice */
+        #invoice {
+            background: #fff; color: #000; padding: 40px; border-radius: 12px; position: relative; overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3); max-width: 800px; margin: auto;
+        }
+        .inv-header-top { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 15px; }
+        .inv-logo { font-size: 28px; font-weight: 900; color: #000; }
+        .inv-logo span { font-size: 18px; color: #555; font-weight: 600; margin-left: 10px; }
+        .inv-meta-top { text-align: right; }
+        .inv-meta-top h2 { margin: 0 0 5px 0; font-size: 24px; color: #000; text-transform: uppercase; }
+        .inv-meta-top p { margin: 2px 0; font-size: 13px; color: #333; }
+        
+        .inv-billed-to { margin-bottom: 20px; background: #f9f9f9; padding: 15px; border-radius: 8px; border-left: 4px solid #000; }
+        .inv-billed-to p { margin: 4px 0; font-size: 14px; color: #555; }
+        .inv-billed-to .name { font-size: 20px; font-weight: 800; color: #000; }
+        
+        .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .inv-table th, .inv-table td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; font-size: 14px; }
+        .inv-table th { background: #f1f1f1; color: #333; font-size: 11px; text-transform: uppercase; }
+        .inv-table .amt { text-align: right; font-weight: 700; }
+        
+        .inv-summary { margin-left: auto; width: 100%; max-width: 300px; margin-bottom: 20px; }
+        .inv-summary div { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px solid #eee; }
+        .inv-summary .total { font-size: 18px; font-weight: 800; border-bottom: 2px solid #000; }
+        
+        .remaining-tag { background: #dc3545; color: #fff; padding: 15px; border-radius: 6px; text-align: center; font-size: 18px; font-weight: 800; margin-bottom: 20px; letter-spacing: 0.5px; }
+        .inv-footer { margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px; text-align: center; font-size: 11px; color: #777; }
+        .action-btns { display: flex; gap: 10px; margin-top: 20px; }
+
+        @media (max-width: 768px) {
+            .dash-grid { grid-template-columns: 1fr; }
+            .inv-header-top { flex-direction: column; gap: 10px; }
+            .action-btns { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="chartCanvas"></canvas>
+
+<div class="navbar">
+    <div class="logo" onclick="showView('dashboard')">👑 JIGA BHAI TRADER</div>
+    <button class="toggle-btn" onclick="toggleTheme()">☀️ / 🌙 Theme</button>
+</div>
+
+<div class="container">
+    
+    <!-- DASHBOARD -->
+    <div id="dashboardView" class="view active">
+        <div class="dash-grid">
+            <div class="dash-card" onclick="showView('withdrawalView')">
+                <div class="icon">💸</div>
+                <h2>Withdrawal Funds Bill</h2>
+                <p>Generate invoice for fund withdrawals (18% Charge)</p>
+            </div>
+            <div class="dash-card" onclick="showView('commissionView')">
+                <div class="icon">📊</div>
+                <h2>Commission Payment Bill</h2>
+                <p>Generate invoice for commission services (25% Charge)</p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">Database Records (History)</div>
+            <table class="db-table">
+                <thead>
+                    <tr>
+                        <th>Inv No.</th>
+                        <th>Customer Name</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="dbTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- WITHDRAWAL FORM -->
+    <div id="withdrawalView" class="view">
+        <div class="card">
+            <div class="card-title">
+                <span>💸 Withdrawal Funds Portal (18%)</span>
+                <button class="btn-secondary" onclick="showView('dashboard')">Back</button>
+            </div>
+            <div class="form-group">
+                <label>Customer Name</label>
+                <div class="flex-row">
+                    <div class="input-icon-wrap" style="flex:1">
+                        <span class="input-icon">👤</span>
+                        <input type="text" id="wName" placeholder="Enter customer name" value="Test User">
+                    </div>
+                    <button class="btn-secondary" onclick="generateRandomName('wName')">Random</button>
+                </div>
+            </div>
+            <div class="flex-row" style="gap: 15px; margin-bottom: 15px;">
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>📧 Email</label>
+                    <div class="input-icon-wrap">
+                        <span class="input-icon">📧</span>
+                        <input type="email" id="wEmail" placeholder="customer@email.com" value="test@email.com">
+                    </div>
+                </div>
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>📱 Contact</label>
+                    <div class="input-icon-wrap">
+                        <span class="input-icon">📱</span>
+                        <input type="text" id="wContact" placeholder="Phone number" value="9876543210">
+                    </div>
+                </div>
+            </div>
+            <div class="flex-row" style="gap: 15px; margin-bottom: 15px;">
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>Asset</label>
+                    <select id="wAsset">
+                        <option value="USDT">USDT</option>
+                        <option value="BTC">BTC</option>
+                        <option value="INR">INR</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>Amount</label>
+                    <input type="number" id="wAmount" placeholder="0.00" step="0.01" value="100">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Withdrawal Method</label>
+                <select id="wMethod">
+                    <option value="Any UPI App">Any UPI App / Account</option>
+                    <option value="Bank Transfer">Bank Transfer (IMPS/NEFT)</option>
+                </select>
+            </div>
+            <button class="btn" onclick="generateBill('withdrawal')">Generate Withdrawal Bill</button>
+        </div>
+    </div>
+
+    <!-- COMMISSION FORM -->
+    <div id="commissionView" class="view">
+        <div class="card">
+            <div class="card-title">
+                <span>📊 Commission Payment Portal (25%)</span>
+                <button class="btn-secondary" onclick="showView('dashboard')">Back</button>
+            </div>
+            <div class="form-group">
+                <label>Customer Name</label>
+                <div class="flex-row">
+                    <div class="input-icon-wrap" style="flex:1">
+                        <span class="input-icon">👤</span>
+                        <input type="text" id="cName" placeholder="Enter customer name" value="Test User">
+                    </div>
+                    <button class="btn-secondary" onclick="generateRandomName('cName')">Random</button>
+                </div>
+            </div>
+            <div class="flex-row" style="gap: 15px; margin-bottom: 15px;">
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>📧 Email</label>
+                    <div class="input-icon-wrap">
+                        <span class="input-icon">📧</span>
+                        <input type="email" id="cEmail" placeholder="customer@email.com" value="test@email.com">
+                    </div>
+                </div>
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>📱 Contact</label>
+                    <div class="input-icon-wrap">
+                        <span class="input-icon">📱</span>
+                        <input type="text" id="cContact" placeholder="Phone number" value="9876543210">
+                    </div>
+                </div>
+            </div>
+            <div class="flex-row" style="gap: 15px; margin-bottom: 15px;">
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>Asset</label>
+                    <select id="cAsset">
+                        <option value="USDT">USDT</option>
+                        <option value="BTC">BTC</option>
+                        <option value="INR">INR</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex:1; margin:0;">
+                    <label>Trade/Profit Amount</label>
+                    <input type="number" id="cAmount" placeholder="0.00" step="0.01" value="100">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Payment Method</label>
+                <select id="cMethod">
+                    <option value="Any UPI App">Any UPI App / Account</option>
+                    <option value="Bank Transfer">Bank Transfer (IMPS/NEFT)</option>
+                </select>
+            </div>
+            <button class="btn" onclick="generateBill('commission')">Generate Commission Bill</button>
+        </div>
+    </div>
+
+    <!-- INVOICE DISPLAY -->
+    <div id="invoiceView" class="view">
+        <div id="invoiceContainer">
+            <div id="invoice">
+                <div class="inv-header-top">
+                    <div>
+                        <div class="inv-logo">JIGA BHAI <span>જીગા ભાઈ</span></div>
+                        <p style="margin: 5px 0 0 0; color: #555; font-size: 13px;">Crypto & Forex Exchange Desk</p>
+                    </div>
+                    <div class="inv-meta-top">
+                        <h2 id="iTitle">INVOICE</h2>
+                        <p><strong>Inv No:</strong> <span id="iNo"></span></p>
+                        <p><strong>Date:</strong> <span id="iDate"></span></p>
+                        <p style="margin-top:5px;"><strong>Status:</strong> <span style="color: #dc3545; font-weight: 800;">UNPAID</span></p>
+                    </div>
+                </div>
+
+                <div class="inv-billed-to">
+                    <p style="color:#888; margin-bottom: 3px; font-weight:700; font-size:11px; text-transform: uppercase;">BILLED TO</p>
+                    <p class="name" id="iName"></p>
+                    <p>📧 <span id="iEmail"></span> | 📱 <span id="iContact"></span></p>
+                    <p><strong>Payment Method:</strong> <span id="iMethod"></span></p>
+                </div>
+
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>Description</th>
+                            <th class="amt">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td id="iDescMain">Subtotal (Requested Amount)</td>
+                            <td class="amt" id="iGross"></td>
+                        </tr>
+                        <tr>
+                            <td id="iDescFee">Tax (Currency Exchange Charge 18%)</td>
+                            <td class="amt" style="color: #dc3545;" id="iFee"></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="inv-summary">
+                    <div class="total">
+                        <span>TOTAL AMOUNT</span>
+                        <span id="iTotal"></span>
+                    </div>
+                </div>
+
+                <div class="remaining-tag">
+                    REMAINING PAYMENT: <span id="iRemaining"></span>
+                </div>
+
+                <div class="inv-footer">
+                    <p>This is a computer-generated invoice by JIGA BHAI TRADER.</p>
+                    <p style="font-size: 10px; color: #999; margin-top: 8px;">⚠️ Investment in crypto assets and forex is risky. Please read all terms and conditions carefully. Transactions once processed cannot be reversed. Ensure you have paid the remaining charge to release your funds.</p>
+                </div>
+            </div>
+            
+            <div class="action-btns">
+                <button class="btn btn-pdf" onclick="downloadPDF()">📄 Download PDF</button>
+                <button class="btn btn-wa" onclick="shareOnWhatsApp()">🔗 Share on WhatsApp</button>
+                <button class="btn btn-secondary" style="flex: 0.5; padding: 14px;" onclick="showView('dashboard')">Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // 1. LIVE CHART BACKGROUND
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    let candles = [], chartY = 0;
+    function setupCanvas() {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight; candles = []; chartY = canvas.height / 2;
+        for(let i=0; i<50; i++) { candles.push(generateCandle(i * 30)); }
+    }
+    function generateCandle(x) {
+        const open = chartY + (Math.random() * 100 - 50), close = chartY + (Math.random() * 100 - 50);
+        const high = Math.min(open, close) - Math.random() * 40, low = Math.max(open, close) + Math.random() * 40;
+        return { x, open, close, high, low, width: 15 };
+    }
+    function drawChart() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)'; ctx.lineWidth = 1;
+        for(let i=0; i<canvas.height; i+=80) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke(); }
+        candles.forEach(c => {
+            ctx.beginPath(); ctx.moveTo(c.x + c.width/2, c.high); ctx.lineTo(c.x + c.width/2, c.low);
+            ctx.strokeStyle = c.close > c.open ? 'rgba(40, 167, 69, 0.7)' : 'rgba(220, 53, 69, 0.7)'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = c.close > c.open ? 'rgba(40, 167, 69, 0.6)' : 'rgba(220, 53, 69, 0.6)';
+            const top = Math.min(c.open, c.close), height = Math.abs(c.close - c.open);
+            ctx.fillRect(c.x, top, c.width, height || 1);
+        });
+    }
+    function animateChart() {
+        candles.forEach(c => { c.x -= 0.5; });
+        if(candles.length > 0 && candles[candles.length-1].x < canvas.width - 30) { candles.push(generateCandle(candles[candles.length-1].x + 30)); }
+        candles = candles.filter(c => c.x > -30); drawChart(); requestAnimationFrame(animateChart);
+    }
+    window.addEventListener('resize', setupCanvas); setupCanvas(); animateChart();
+
+    // 2. UI & NAV
+    function showView(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+        if(viewId === 'dashboard') loadDB();
+        window.scrollTo(0, 0);
+    }
+    function toggleTheme() {
+        document.body.classList.toggle('light-mode');
+        localStorage.setItem('theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+    }
+    if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode');
+
+    // 3. DATABASE
+    function saveToDB(data) {
+        let db = JSON.parse(localStorage.getItem('jigaDB')) || [];
+        if(!db.find(b => b.invNo === data.invNo)) { db.push(data); localStorage.setItem('jigaDB', JSON.stringify(db)); }
+    }
+    function loadDB() {
+        let db = JSON.parse(localStorage.getItem('jigaDB')) || [];
+        const tbody = document.getElementById('dbTableBody');
+        if(db.length === 0) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--gray);">No bills generated yet.</td></tr>`; return; }
+        tbody.innerHTML = db.slice().reverse().map(item => `
+            <tr onclick="viewBill('${item.invNo}')">
+                <td>${item.invNo}</td>
+                <td>${item.name}</td>
+                <td>${item.type}</td>
+                <td>${item.amount.toFixed(2)} ${item.asset}</td>
+                <td><span class="status-badge status-unpaid">UNPAID</span></td>
+                <td>${item.date}</td>
+            </tr>
+        `).join('');
+    }
+    function viewBill(invNo) {
+        let db = JSON.parse(localStorage.getItem('jigaDB')) || [];
+        const item = db.find(b => b.invNo === invNo);
+        if(item) displayInvoice(item);
+    }
+
+    // 4. BILL GENERATION
+    function generateRandomName(fieldId) {
+        const f = ["Rahul", "Priya", "Amit", "Sneha", "Rohan", "Anjali", "Vikram", "Karan", "Neha", "Sameer"];
+        const l = ["Sharma", "Verma", "Gupta", "Patel", "Singh", "Reddy", "Mehta", "Khan", "Jain", "Malhotra"];
+        document.getElementById(fieldId).value = f[Math.floor(Math.random() * f.length)] + " " + l[Math.floor(Math.random() * l.length)];
+    }
+
+    function generateBill(type) {
+        let name, email, contact, asset, amount, method, feePercentage, feeLabel, title, descMain;
+        
+        if(type === 'withdrawal') {
+            name = document.getElementById('wName').value;
+            email = document.getElementById('wEmail').value;
+            contact = document.getElementById('wContact').value;
+            asset = document.getElementById('wAsset').value;
+            amount = parseFloat(document.getElementById('wAmount').value);
+            method = document.getElementById('wMethod').value;
+            feePercentage = 0.18;
+            feeLabel = "Tax (Currency Exchange Charge 18%)";
+            title = "WITHDRAWAL INVOICE";
+            descMain = "Subtotal (Requested Withdrawal Amount)";
+        } else {
+            name = document.getElementById('cName').value;
+            email = document.getElementById('cEmail').value;
+            contact = document.getElementById('cContact').value;
+            asset = document.getElementById('cAsset').value;
+            amount = parseFloat(document.getElementById('cAmount').value);
+            method = document.getElementById('cMethod').value;
+            feePercentage = 0.25;
+            feeLabel = "Tax (Commission Service Fee 25%)";
+            title = "COMMISSION INVOICE";
+            descMain = "Subtotal (Trade/Profit Amount)";
+        }
+
+        if (!name || !amount || amount <= 0) { alert("Please enter valid Name and Amount!"); return; }
+
+        const fee = amount * feePercentage;
+        const total = amount + fee;
+        const invNo = "INV" + Date.now().toString().slice(-5);
+        const date = new Date().toLocaleString('en-GB');
+
+        const billData = { 
+            invNo, date, name, email, contact, asset, amount, fee, feeLabel, total, method, 
+            type: type === 'withdrawal' ? 'Withdrawal' : 'Commission',
+            title, descMain, status: "unpaid" 
+        };
+
+        saveToDB(billData); // Auto Save to History
+        displayInvoice(billData); // Generate & Show Bill
+    }
+
+    function displayInvoice(data) {
+        document.getElementById('iTitle').innerText = data.title;
+        document.getElementById('iNo').innerText = data.invNo;
+        document.getElementById('iDate').innerText = data.date;
+        document.getElementById('iName').innerText = data.name;
+        document.getElementById('iEmail').innerText = data.email || 'N/A';
+        document.getElementById('iContact').innerText = data.contact || 'N/A';
+        document.getElementById('iMethod').innerText = data.method;
+        document.getElementById('iDescMain').innerText = data.descMain;
+        document.getElementById('iDescFee').innerText = data.feeLabel;
+        
+        document.getElementById('iGross').innerText = data.amount.toFixed(2) + " " + data.asset;
+        document.getElementById('iFee').innerText = data.fee.toFixed(2) + " " + data.asset;
+        document.getElementById('iTotal').innerText = data.total.toFixed(2) + " " + data.asset;
+        document.getElementById('iRemaining').innerText = data.fee.toFixed(2) + " " + data.asset;
+
+        const url = window.location.origin + window.location.pathname + '#bill=' + btoa(encodeURIComponent(JSON.stringify(data)));
+        history.replaceState(null, '', url);
+
+        showView('invoiceView');
+    }
+
+    // 5. PDF & WHATSAPP
+    function downloadPDF() {
+        const element = document.getElementById('invoice');
+        const opt = { margin: 10, filename: 'JIGA_BHAI_Invoice.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+        html2pdf().set(opt).from(element).save();
+    }
+    function shareOnWhatsApp() {
+        const url = window.location.href;
+        const text = " *JIGA BHAI TRADER - Invoice* \n\nYour invoice is pending. Please pay the remaining charge to release your funds.\n\n *View Bill:* \n" + url;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    // 6. CHECK SHARED LINK ON LOAD
+    if (window.location.hash.includes('#bill=')) {
+        try {
+            const data = JSON.parse(decodeURIComponent(atob(window.location.hash.split('#bill=')[1])));
+            displayInvoice(data);
+        } catch (e) {
+            history.replaceState(null, '', window.location.pathname);
+            loadDB();
+        }
+    } else {
+        loadDB();
+    }
+</script>
+
+</body>
+</html>
